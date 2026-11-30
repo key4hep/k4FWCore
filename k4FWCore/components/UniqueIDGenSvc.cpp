@@ -22,44 +22,40 @@
 #include <GaudiKernel/ISvcLocator.h>
 #include <GaudiKernel/MsgStream.h>
 
-#include <bitset>
+#include <array>
 #include <cstddef>
+#include <cstdint>
 #include <format>
-#include <functional>
-#include <limits>
 #include <mutex>
+#include <random>
 #include <stdexcept>
 #include <string>
-
-constexpr size_t event_num_digits = std::numeric_limits<UniqueIDGenSvc::event_num_t>::digits;
-constexpr size_t run_num_digits = std::numeric_limits<UniqueIDGenSvc::run_num_t>::digits;
-constexpr size_t seed_digits = std::numeric_limits<UniqueIDGenSvc::seed_t>::digits;
-constexpr size_t name_digits = std::numeric_limits<size_t>::digits;
+#include <vector>
 
 UniqueIDGenSvc::UniqueIDGenSvc(const std::string& name, ISvcLocator* svcLoc) : base_class(name, svcLoc) {}
 
 size_t UniqueIDGenSvc::getUniqueID(event_num_t evt_num, run_num_t run_num, const std::string& name) const {
-  std::bitset<seed_digits> seed_bits = m_seed.value();
-  std::bitset<event_num_digits> event_num_bits = evt_num;
-  std::bitset<run_num_digits> run_num_bits = run_num;
-  std::bitset<name_digits> name_bits = std::hash<std::string>{}(name);
-
-  std::bitset<seed_digits + event_num_digits + run_num_digits + name_digits> combined_bits;
-
-  for (size_t i = 0; i < name_digits; i++) {
-    combined_bits[i] = name_bits[i];
-  }
-  for (size_t i = 0; i < run_num_digits; i++) {
-    combined_bits[i + name_digits] = run_num_bits[i];
-  }
-  for (size_t i = 0; i < event_num_digits; i++) {
-    combined_bits[i + run_num_digits + name_digits] = event_num_bits[i];
-  }
-  for (size_t i = 0; i < seed_digits; i++) {
-    combined_bits[i + event_num_digits + run_num_digits + name_digits] = seed_bits[i];
+  // std::hash is implementation-defined (libc++ hashes a std::bitset by XOR-ing its words, which leaves the
+  // event number out of the lower 32 bits), while std::seed_seq::generate is fully specified by the standard.
+  // This gives the same IDs with every standard library, with all the inputs mixed into all the bits.
+  std::vector<std::uint32_t> words;
+  words.reserve(8 + name.size());
+  const auto add = [&words](std::uint64_t value) {
+    words.push_back(static_cast<std::uint32_t>(value));
+    words.push_back(static_cast<std::uint32_t>(value >> 32));
+  };
+  add(m_seed.value());
+  add(static_cast<std::uint64_t>(evt_num));
+  add(static_cast<std::uint64_t>(run_num));
+  add(name.size());
+  for (const unsigned char c : name) {
+    words.push_back(c);
   }
 
-  auto hash = std::hash<std::bitset<seed_digits + event_num_digits + run_num_digits + name_digits>>{}(combined_bits);
+  std::seed_seq seq(words.begin(), words.end());
+  std::array<std::uint32_t, 2> out{};
+  seq.generate(out.begin(), out.end());
+  const auto hash = static_cast<size_t>((static_cast<std::uint64_t>(out[1]) << 32) | out[0]);
 
   debug() << std::format("Generated ID {} for algorithm '{}' and evt_num={}, run_num={} (seed={})", hash, name, evt_num,
                          run_num, m_seed.value())
