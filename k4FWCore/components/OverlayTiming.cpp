@@ -34,12 +34,10 @@
 #include <edm4hep/SimTrackerHitCollection.h>
 
 #include "k4FWCore/MetadataUtils.h"
+#include "k4FWCore/OverlayTimeSelection.h"
 #include "k4Interface/IUniqueIDGenSvc.h"
 
-#include <TMath.h>
-
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -54,50 +52,17 @@
 #include <vector>
 
 namespace {
-template <typename T>
-float time_of_flight(const T& pos) {
-  // Returns the time of flight to the radius in ns
-  // Assumming positions in mm, then mm/m/s = 10^-3 s = 10^6 ns
-  return std::sqrt((pos[0] * pos[0]) + (pos[1] * pos[1]) + (pos[2] * pos[2])) / TMath::C() * 1e6;
-}
-
-// The (start, stop) time window for a hit at pos. With applyTimeOfFlight the window is moved by
-// the time of flight of light from the interaction point to pos, otherwise it is left as is.
-// Used for every hit, signal and background, tracker and calorimeter, so that they are all
-// selected in the same way
-template <typename T>
-std::pair<float, float> hit_time_window(const T& pos, float start, float stop, bool applyTimeOfFlight) {
-  const float tof = applyTimeOfFlight ? time_of_flight(pos) : 0.f;
-  return {start + tof, stop + tof};
-}
-
-// Whether time is inside the window (start, stop)
-bool is_in_window(float time, const std::pair<float, float>& window) {
-  return (time > window.first) && (time < window.second);
-}
+// The time selection is shared with k4-skim-overlay-background
+using k4FWCore::overlay::contributions_to_overlay;
+using k4FWCore::overlay::has_contribution_in_window;
+using k4FWCore::overlay::hit_time_window;
+using k4FWCore::overlay::is_in_window;
 
 // Index of the copied background particle a relation should point at.
 // An index outside the background collection leaves the relation unset, which
 // covers both podio::ObjectID::untracked (-1) and podio::ObjectID::invalid (-2).
 int overlaid_particle_index(int oldIndex, int offset, int nBgParticles) {
   return (oldIndex >= 0 && oldIndex < nBgParticles) ? offset + oldIndex : -1;
-}
-
-// The contributions of the hit to overlay: all of them if keepAll, otherwise only those inside
-// the window once shifted by timeShift
-auto contributions_to_overlay(const edm4hep::SimCalorimeterHit& hit, float timeShift,
-                              const std::pair<float, float>& window, bool keepAll) {
-  return hit.getContributions() | std::views::filter([=](const auto& contrib) {
-           return keepAll || is_in_window(contrib.getTime() + timeShift, window);
-         });
-}
-
-// Whether at least one of the contributions, shifted by timeShift, is inside the window.
-// Taken by reference, so that a filter view remembers the first contribution it has found
-// and iterating over it afterwards does not search for it again
-bool has_contribution_in_window(auto& contribs, float timeShift, const std::pair<float, float>& window) {
-  return std::ranges::any_of(contribs,
-                             [&](const auto& contrib) { return is_in_window(contrib.getTime() + timeShift, window); });
 }
 } // namespace
 

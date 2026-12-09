@@ -921,6 +921,56 @@ def check_tof_overlay(filename, apply_time_of_flight):
 check_tof_overlay("overlay_tof.root", True)
 check_tof_overlay("overlay_no_tof.root", False)
 
+# Overlaying the background files skimmed by k4-skim-overlay-background has to
+# give the same output as overlaying the original files
+check_calo_merge_overlay("overlay_calo_merge_skimmed.root", CALO_MERGE_EXPECTED)
+check_calo_merge_overlay("overlay_calo_merge_cropped_skimmed.root", CALO_MERGE_EXPECTED_CROPPED)
+check_tof_overlay("overlay_tof_skimmed.root", True)
+check_tof_overlay("overlay_no_tof_skimmed.root", False)
+check_events("overlay_no_mcparticle_merge_skimmed.root", N_EVENTS)
+check_no_mcparticle_merge_overlay("overlay_no_mcparticle_merge_skimmed.root")
+
+
+def check_skimmed_background(filename, expected_cell_ids, bx_offsets, apply_time_of_flight=True):
+    """Checks a background file skimmed by k4-skim-overlay-background: which
+    hits it keeps, that it keeps only the particles they point at, without their
+    relations, and that the skim settings are in its metadata"""
+    print(f'Checking skimmed background file "{filename}"')
+    reader = podio.reading.get_reader(filename)
+    frame = next(iter(reader.get("events")))
+    for name, cell_ids in (
+        ("SimTrackerHits", sorted(hit.getCellID() for hit in frame.get("SimTrackerHits"))),
+        ("SimCalorimeterHits", sorted(hit.getCellID() for hit in frame.get("SimCalorimeterHits"))),
+    ):
+        if cell_ids != expected_cell_ids:
+            raise RuntimeError(f"Expected the {name} {expected_cell_ids}, got {cell_ids}")
+    particles = frame.get("MCParticles")
+    if len(particles) != 1 or len(particles[0].getParents()) or len(particles[0].getDaughters()):
+        raise RuntimeError("Only the particle the hits point at should be kept, without relations")
+    for hit in frame.get("SimTrackerHits"):
+        if hit.getParticle().getObjectID().index != 0:
+            raise RuntimeError("The skimmed hits should point at the kept particle")
+    for name in frame.getAvailableCollections():
+        if name not in ("SimTrackerHits", "SimCalorimeterHits", "CaloHitContributions", "MCParticles"):
+            raise RuntimeError(f"Collection {name} should have been dropped")
+    metadata = next(iter(reader.get("metadata")))
+    prefix = "k4SkimOverlayBackground."
+    if metadata.get_parameter(prefix + "ApplyTimeOfFlight") != int(apply_time_of_flight):
+        raise RuntimeError("The time of flight setting is missing from the metadata")
+    # A single value is returned as it is, not as a list
+    offsets = metadata.get_parameter(prefix + "BunchCrossingOffsets")
+    if (list(offsets) if isinstance(offsets, (list, tuple)) else [offsets]) != bx_offsets:
+        raise RuntimeError("The bunch crossing offsets are missing from the metadata")
+
+
+# With the time of flight, cell 12 is only inside the window by its absolute time,
+# and cell 14 only when overlaid in the second bunch crossing
+check_skimmed_background("overlay_background/skimmed/tof_background.root", [11, 13, 14], [0.0, 20.0])
+check_skimmed_background("overlay_background/skimmed_one_bx/tof_background.root", [11, 13], [0.0])
+check_skimmed_background(
+    "overlay_background/skimmed_no_tof/tof_background.root", [11, 12, 14], [0.0, 20.0], False
+)
+
 reader = podio.reading.get_reader("functional_random_filter.root")
 frames = reader.get("events")
 for frame in frames:

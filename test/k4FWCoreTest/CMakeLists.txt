@@ -322,6 +322,69 @@ add_test_fwcore(OverlayTimingTimeOfFlight options/TestOverlayTimingTimeOfFlight.
 # Same, selected by their absolute time
 add_test_fwcore(OverlayTimingNoTimeOfFlight options/TestOverlayTimingTimeOfFlight.py --IOSvc.Output=overlay_no_tof.root --OverlayTiming.ApplyTimeOfFlight=False ADD_TO_CHECK_FILES PROPERTIES FIXTURES_REQUIRED OverlayBackgroundFiles)
 
+# k4-skim-overlay-background keeps only what OverlayTiming would overlay, so overlaying the
+# skimmed copies of the background files has to give the same output as the original files,
+# checked with the same expectations. Each copy is written to a directory next to its file, and
+# OverlayTimingSkimmedBackground.py points OverlayTiming at that directory. The time windows and
+# bunch crossing offsets are those of the options files: CALO_MERGE_WINDOW, TOF_WINDOW and
+# TOF_DELTA_T in CreateOverlayBackgroundFiles.py, and the windows, N_BX and DELTA_T of
+# TestOverlayTimingRandomMix.py and OverlayRandomMixConfig.py
+set(SkimmedOverlayBackgroundTests)
+function(add_skim_test testname output input)
+  add_test(NAME ${testname} COMMAND k4-skim-overlay-background -o ${output} ${ARGN} ${input})
+  set_tests_properties(${testname} PROPERTIES FIXTURES_REQUIRED OverlayBackgroundFiles)
+  set(SkimmedOverlayBackgroundTests ${SkimmedOverlayBackgroundTests} ${testname} PARENT_SCOPE)
+endfunction()
+# Calorimeter hits keeping all their contributions, and only those inside the window
+add_skim_test(SkimOverlayBackgroundCaloMerge overlay_background/skimmed/calo_merge_background.root
+              overlay_background/calo_merge_background.root -w SimCalorimeterHits 0 10 --keep-all-contributions)
+add_skim_test(SkimOverlayBackgroundCaloMergeCropped overlay_background/skimmed_cropped/calo_merge_background.root
+              overlay_background/calo_merge_background.root -w SimCalorimeterHits 0 10)
+# The two bunch crossings of TestOverlayTimingTimeOfFlight.py, relative to the time of flight or not
+set(TofSkimArgs -w SimTrackerHits 0 10 -w SimCalorimeterHits 0 10 --keep-all-contributions --bx-offset 0 --bx-offset 20)
+add_skim_test(SkimOverlayBackgroundTimeOfFlight overlay_background/skimmed/tof_background.root
+              overlay_background/tof_background.root ${TofSkimArgs})
+add_skim_test(SkimOverlayBackgroundNoTimeOfFlight overlay_background/skimmed_no_tof/tof_background.root
+              overlay_background/tof_background.root ${TofSkimArgs} --no-time-of-flight)
+# Only the first bunch crossing: the hit overlaid in the second one has to be dropped
+add_skim_test(SkimOverlayBackgroundOneBunchCrossing overlay_background/skimmed_one_bx/tof_background.root
+              overlay_background/tof_background.root -w SimTrackerHits 0 10 -w SimCalorimeterHits 0 10 --keep-all-contributions)
+# The random-mix files, overlaid in 6 bunch crossings 0.5 ns apart
+set(RandomMixSkimArgs -w SimTrackerHits -10000 10000 -w SimCalorimeterHits -10000 10000 --keep-all-contributions
+    --bx-offset 0 --bx-offset 0.5 --bx-offset 1 --bx-offset 1.5 --bx-offset 2 --bx-offset 2.5)
+set(RandomMixBackgroundFiles groupB_extra.root)
+foreach(i RANGE 0 7)
+  list(APPEND RandomMixBackgroundFiles groupA/bkg_00${i}.root)
+endforeach()
+foreach(i RANGE 0 2)
+  list(APPEND RandomMixBackgroundFiles groupB/bkg_00${i}.root)
+endforeach()
+foreach(file ${RandomMixBackgroundFiles})
+  get_filename_component(dir ${file} DIRECTORY)
+  get_filename_component(name ${file} NAME)
+  string(MAKE_C_IDENTIFIER ${file} id)
+  add_skim_test(SkimOverlayBackgroundRandomMix_${id} overlay_background/${dir}/skimmed/${name}
+                overlay_background/${file} ${RandomMixSkimArgs})
+endforeach()
+set_tests_properties(${SkimmedOverlayBackgroundTests} PROPERTIES FIXTURES_SETUP "SkimmedOverlayBackgroundFiles;TestFiles")
+
+set(SkimmedBackgroundOptions ${CMAKE_CURRENT_LIST_DIR}/options/OverlayTimingSkimmedBackground.py)
+add_test_fwcore(OverlayTimingCaloMergeSkimmed options/TestOverlayTimingCaloMerge.py ${SkimmedBackgroundOptions} --skimDir=skimmed
+                --IOSvc.Output=overlay_calo_merge_skimmed.root ADD_TO_CHECK_FILES PROPERTIES FIXTURES_REQUIRED SkimmedOverlayBackgroundFiles)
+add_test_fwcore(OverlayTimingCaloMergeCroppedSkimmed options/TestOverlayTimingCaloMerge.py ${SkimmedBackgroundOptions} --skimDir=skimmed_cropped
+                --IOSvc.Output=overlay_calo_merge_cropped_skimmed.root --OverlayTiming.KeepAllHitContributions=False
+                ADD_TO_CHECK_FILES PROPERTIES FIXTURES_REQUIRED SkimmedOverlayBackgroundFiles)
+add_test_fwcore(OverlayTimingTimeOfFlightSkimmed options/TestOverlayTimingTimeOfFlight.py ${SkimmedBackgroundOptions} --skimDir=skimmed
+                --IOSvc.Output=overlay_tof_skimmed.root ADD_TO_CHECK_FILES PROPERTIES FIXTURES_REQUIRED SkimmedOverlayBackgroundFiles)
+add_test_fwcore(OverlayTimingNoTimeOfFlightSkimmed options/TestOverlayTimingTimeOfFlight.py ${SkimmedBackgroundOptions} --skimDir=skimmed_no_tof
+                --IOSvc.Output=overlay_no_tof_skimmed.root --OverlayTiming.ApplyTimeOfFlight=False
+                ADD_TO_CHECK_FILES PROPERTIES FIXTURES_REQUIRED SkimmedOverlayBackgroundFiles)
+# Without the background particles the hits have to carry the momentum of their particle, which
+# the skimmed files only keep in the particles the hits point at
+add_test_fwcore(OverlayTimingNoMCParticleMergeSkimmed options/TestOverlayTimingRandomMix.py ${SkimmedBackgroundOptions} --skimDir=skimmed
+                --IOSvc.Output=overlay_no_mcparticle_merge_skimmed.root --OverlayTiming.MergeMCParticles=False
+                ADD_TO_CHECK_FILES PROPERTIES FIXTURES_REQUIRED "ProducerMultipleFile\\\\;SkimmedOverlayBackgroundFiles")
+
 add_test(NAME check_broken_pipe
          COMMAND bash -c "[ $(${K4RUN} options/ExampleFunctionalProducer.py | head -n 2 | wc -l) = 2 ]"
          WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}

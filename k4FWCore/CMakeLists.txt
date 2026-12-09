@@ -45,6 +45,12 @@ target_include_directories(k4FWCorePlugins PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}/include>
   $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 
+# Shrinks background files for OverlayTiming to what it would overlay
+add_executable(k4-skim-overlay-background apps/k4SkimOverlayBackground.cpp)
+target_include_directories(k4-skim-overlay-background PRIVATE ${CMAKE_CURRENT_LIST_DIR}/include)
+target_link_libraries(k4-skim-overlay-background PRIVATE podio::podioIO EDM4HEP::edm4hep ROOT::Core ROOT::MathCore)
+install(TARGETS k4-skim-overlay-background RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+
 install(TARGETS k4FWCore k4FWCorePlugins
   EXPORT k4FWCoreTargets
   LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}" COMPONENT shlib
