@@ -29,8 +29,7 @@
 #include "k4FWCore/Transformer.h"
 #include "k4Interface/IUniqueIDGenSvc.h"
 
-#include <TRandom3.h>
-
+#include <random>
 #include <string>
 
 // Example functional algorithms using getUniqueID to seed a PRNG
@@ -67,11 +66,11 @@ public:
     // or from a given EventHeader object
     // auto uid = m_uniqueIDSvc->getUniqueID(evtHeader[0], name());
 
-    // seed TRandom3 or some other PRNG of your choice
-    auto prng = TRandom3(uid);
+    // seed a PRNG that uses the full 64 bits of the seed
+    auto prng = std::mt19937_64(uid);
 
     auto coll = podio::UserDataCollection<double>();
-    coll.push_back(prng.Rndm());
+    coll.push_back(std::uniform_real_distribution<double>(0.0, 1.0)(prng));
     return coll;
   }
 
