@@ -110,7 +110,7 @@ public:
   }
 ```
 
-During algorithm execution the `EventHeaderCollection` can be used to obtain a unique value from the `m_uniqueIDSvc`, then the value can be used as a seed for PRNG. In this example the PRNG is then used to generate a random value and push it to an output collection. Use a PRNG that takes the full 64-bit value as seed, like `std::mt19937_64`; others like `std::mt19937` or `TRandom3` only use 32 bits, and with many events some of them will get the same random numbers.
+During algorithm execution the `EventHeaderCollection` can be used to obtain a unique value from the `m_uniqueIDSvc`, then the value can be used as a seed for PRNG. In this example the PRNG is then used to generate a random value and push it to an output collection. Use a PRNG that takes the full 64-bit value as seed, like `std::mt19937_64`; others like `std::mt19937` or `TRandom3` only use 32 bits, and with many events some of them will get the same random seed.
 
 ```cpp
 public:
