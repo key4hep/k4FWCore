@@ -1,3 +1,46 @@
+# v01-09
+
+* 2026-12-15 Juan Miguel Carceller ([PR#454](https://github.com/key4hep/k4FWCore/pull/454))
+  - Create local IOSvc output directories when opening the writer rather than during Python configuration.
+
+* 2026-12-04 Juan Miguel Carceller ([PR#462](https://github.com/key4hep/k4FWCore/pull/462))
+  - Link the dependencies of the `k4FWCore` library as `INTERFACE`, since they are only needed by the headers and not by the library itself, and remove the ROOT libraries that are not used. `libk4FWCore.so` goes from 30 to 4 `NEEDED` entries.
+   - Do not link `k4FWCorePlugins` against `ROOT::RIO` and `ROOT::Tree`, which are not used.
+   - Link `k4FWCoreTestPlugins` against `ROOT::MathCore`, needed for `TRandom3`. Found when linking with `-Wl,-z,defs`:
+     ```
+     Undefined symbol TRandom3::TRandom3(unsigned int), referenced by ...
+     ```
+
+* 2026-11-30 David ([PR#458](https://github.com/key4hep/k4FWCore/pull/458))
+  - Add and enable le IOSvc.CopyInputCategories to copy input provenance into subsequent step outputs
+
+* 2026-11-24 Federico Meloni ([PR#459](https://github.com/key4hep/k4FWCore/pull/459))
+  - `OverlayTiming`: select background `SimCalorimeterHit`s relative to the time of flight, like the signal `SimCalorimeterHit`s and all `SimTrackerHit`s. Previously the time window was applied to the absolute time of the background calorimeter contributions, while every other hit was selected after subtracting the time of flight from the interaction point. Signal and background hits in the same calorimeter collection were therefore cut against different windows, shifted by up to the time of flight to the cell (about 5 ns at 1.5 m). **Configurations whose calorimeter `TimeWindows` were tuned around the old behaviour may need to be revisited.**
+  - `OverlayTiming`: add the `ApplyTimeOfFlight` property (default `true`). With `true` the `TimeWindows` are relative to the time light takes from the interaction point to the hit; with `false` they apply to the absolute hit time. Either way the same selection is applied to signal and background, tracker and calorimeter hits, through a single helper.
+  - Add the `OverlayTimingTimeOfFlight` and `OverlayTimingNoTimeOfFlight` tests, with signal and background tracker and calorimeter hits away from the interaction point, overlaid in two bunch crossings. The tests fail with the previous implementation.
+  - Fix several comments in `OverlayTiming` and document the time windows in `doc/OverlayTiming.md`.
+
+* 2026-11-17 Juan Miguel Carceller ([PR#456](https://github.com/key4hep/k4FWCore/pull/456))
+  - Use an unnamed namespace for the helpers in `check_ParticleIDOutputs.cpp`, missed in #455.
+   - Enable the `misc-use-internal-linkage` check in `.clang-tidy`, with `AnalyzeTypes` disabled since Gaudi registers components under their demangled type name.
+
+* 2026-11-16 Juan Miguel Carceller ([PR#455](https://github.com/key4hep/k4FWCore/pull/455))
+  - Put the helper functions in `OverlayTiming.cpp` and `EfficiencyFilter.cpp` in unnamed namespaces, so that generic global names like `time_of_flight` can't clash with other libraries.
+
+* 2026-11-13 Federico Meloni ([PR#447](https://github.com/key4hep/k4FWCore/pull/447))
+  - `OverlayTiming`: when a background `SimCalorimeterHit` is merged into an existing hit, add the energies of its contributions to the energy of that hit, using `MutableSimCalorimeterHit::addMCParticleContribution` (key4hep/EDM4hep#534). Previously the energy of the merged hit was not updated.
+  - `OverlayTiming`: keep a `SimCalorimeterHit` (signal or background) whole, with all its contributions and its full energy, if at least one of its contributions is inside the time window. Time windows on the individual contributions are left to the digitization, as documented in EDM4hep.
+  - Add tests for the merging of calorimeter hits: checks of the merged hits in the `OverlayTiming` test, and a new `OverlayTimingCaloMerge` test with hits that are only partly inside the time window and land on occupied cells.
+
+* 2026-11-12 Juan Miguel Carceller ([PR#453](https://github.com/key4hep/k4FWCore/pull/453))
+  - Fix IOSvc constructor handling of string inputs, output directories, and positional service names.
+
+* 2026-11-12 David ([PR#452](https://github.com/key4hep/k4FWCore/pull/452))
+  - Writer: delete the store wrapper of collections from the old DataHandle
+
+* 2026-11-04 Juan Miguel Carceller ([PR#450](https://github.com/key4hep/k4FWCore/pull/450))
+  - Initialize GNU install directories before configuring RPATH (no behavior change).
+
 # v01-08
 
 * 2026-10-28 Juan Miguel Carceller ([PR#446](https://github.com/key4hep/k4FWCore/pull/446))
