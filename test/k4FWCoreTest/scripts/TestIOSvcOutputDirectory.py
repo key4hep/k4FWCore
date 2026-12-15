@@ -61,7 +61,7 @@ with tempfile.TemporaryDirectory() as directory:
     assert not (work / "relative").exists(), "Dry run created the output directory"
 
     url_output = work / "url/nested/output.root"
-    for output, local_output in [(relative, work / relative), (url_output.as_uri(), url_output)]:
+    for output, local_output in [(relative, work / relative), (f"file://{url_output}", url_output)]:
         run_job(work, output)
         assert local_output.is_file(), local_output
         assert len(get_reader(str(local_output)).get("events")) == 1, local_output
