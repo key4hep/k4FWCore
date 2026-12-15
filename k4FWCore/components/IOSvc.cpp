@@ -41,6 +41,8 @@
 #include "k4FWCore/KeepDropSwitch.h"
 
 #include <TROOT.h>
+#include <TString.h>
+#include <TSystem.h>
 #include <TUrl.h>
 
 #include <algorithm>
@@ -143,7 +145,10 @@ podio::Writer& IOSvc::getWriter() {
     // Interpret URLs as ROOT does, and only create directories for local files.
     const TUrl url(filename.c_str(), true);
     if (url.IsValid() && std::string_view(url.GetProtocol()) == "file") {
-      const auto parent = std::filesystem::path(url.GetFile()).parent_path();
+      // Expand ~ and environment variables like TFile does
+      TString localPath = url.GetFile();
+      gSystem->ExpandPathName(localPath);
+      const auto parent = std::filesystem::path(localPath.Data()).parent_path();
       if (!parent.empty()) {
         std::error_code error;
         std::filesystem::create_directories(parent, error);
