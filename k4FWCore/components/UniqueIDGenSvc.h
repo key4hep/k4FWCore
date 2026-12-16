@@ -50,6 +50,10 @@ private:
   mutable std::unordered_map<size_t, std::tuple<event_num_t, run_num_t, std::string>, std::identity> m_uniqueIDs;
   mutable std::mutex m_mutex;
   Gaudi::Property<seed_t> m_seed{this, "Seed", {123456789}};
+  Gaudi::Property<bool> m_legacyHash{
+      this, "LegacyHash", false,
+      "Generate the IDs with std::hash as in previous versions. The IDs depend on the standard library, and with "
+      "libc++ the event number does not change the lower 32 bits of the ID"};
   Gaudi::Property<bool> m_checkDuplicates{
       this, "CheckDuplicates",
   // Default value for release and debug builds

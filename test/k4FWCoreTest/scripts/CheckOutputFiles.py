@@ -929,9 +929,9 @@ for frame in frames:
         raise RuntimeError(f"Expected 16 particles in FilteredMCParticles, got {len(filtered)}")
     filtered_not_exact = frame.get("FilteredNotExactMCParticles")
     # Approximate number of particles in FilteredNotExactMCParticles
-    if not 14 <= len(filtered_not_exact) <= 18:
+    if not 10 <= len(filtered_not_exact) <= 19:
         raise RuntimeError(
-            f"Expected between 14 and 18 particles in FilteredNotExactMCParticles, got {len(filtered_not_exact)}"
+            f"Expected between 10 and 19 particles in FilteredNotExactMCParticles, got {len(filtered_not_exact)}"
         )
     filtered_links = frame.get("FilteredLinks")
     if len(filtered_links) != 16:

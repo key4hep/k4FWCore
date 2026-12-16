@@ -213,7 +213,7 @@ retType OverlayTiming::operator()(const edm4hep::EventHeaderCollection& headers,
                                   const std::vector<const edm4hep::SimTrackerHitCollection*>& simTrackerHits,
                                   const std::vector<const edm4hep::SimCalorimeterHitCollection*>& simCaloHits) const {
   const auto seed = m_uidSvc->getUniqueID(headers[0].getEventNumber(), headers[0].getRunNumber(), this->name());
-  auto rng_engine = std::mt19937(seed);
+  auto rng_engine = std::mt19937_64(seed);
 
   // Output collections
   auto oparticles = edm4hep::MCParticleCollection();
